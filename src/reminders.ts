@@ -20,7 +20,7 @@ export const DEFAULT_REMINDER: ReminderSettings = {
   enabled: true,
   intervalMin: 180,
   quietNight: true,
-  nightScreen: true,
+  nightScreen: false,
 };
 
 export const QUIET_START_HOUR = 22;
