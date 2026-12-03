@@ -98,7 +98,7 @@ revoke all on function public.redeem_coupon(text, uuid) from public, anon;
 grant execute on function public.redeem_coupon(text, uuid) to authenticated;
 
 -- 5) 처음 써 볼 쿠폰 하나 (원하면 지우거나 바꿔도 돼요)
---    WELCOME30 : 30일 무료, 100명까지, 2027년 6월 30일까지
+--    WELCOME30 : 30일 무료, 50명까지, 2027년 6월 30일까지
 insert into public.coupons (code, days, max_uses, expires_at, memo)
-values ('WELCOME30', 30, 100, '2027-06-30 23:59:59+09', '첫 쿠폰')
+values ('WELCOME30', 30, 50, '2027-06-30 23:59:59+09', '첫 쿠폰')
 on conflict (code) do nothing;
