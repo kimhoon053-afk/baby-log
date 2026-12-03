@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 
+import { PremiumCard } from '../components/Paywall';
 import { createFamily, joinFamily, leaveFamily, listMembers, type Family, type Member } from '../family';
 import type { LogEntry } from '../types';
 import { cloudReady } from '../supabase';
@@ -31,6 +32,7 @@ export default function FamilyScreen({ family, onFamilyChange, loadLocalEntries 
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>가족 공유</Text>
+        <PremiumCard />
         {!cloudReady ? (
           <View style={styles.card}>
             <Text style={styles.label}>아직 준비 중이에요</Text>

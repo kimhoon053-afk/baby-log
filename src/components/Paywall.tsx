@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { TEST_MODE, usePremium, type Plan } from '../premium';
@@ -20,6 +20,11 @@ export default function Paywall() {
 
   const [couponOpen, setCouponOpen] = useState(false);
   const [code, setCode] = useState('');
+
+  // 쿠폰 등록 버튼으로 열었으면 쿠폰 칸을 바로 펼쳐요.
+  useEffect(() => {
+    if (p.paywallOpen) setCouponOpen(p.paywallCoupon);
+  }, [p.paywallOpen, p.paywallCoupon]);
 
   const onCoupon = async () => {
     if (!code.trim()) return;
@@ -98,6 +103,7 @@ export default function Paywall() {
           <Text style={styles.closeText}>✕</Text>
         </Pressable>
         <Text style={styles.badge}>⭐ 꼬물노트 프리미엄</Text>
+        {p.paywallCoupon ? couponBox : null}
         <Text style={styles.title}>우리 아기를 더 깊이 알아보세요</Text>
         {p.paywallReason ? <Text style={styles.reason}>🔒 {p.paywallReason} · 프리미엄 기능</Text> : null}
 
@@ -126,6 +132,7 @@ export default function Paywall() {
                 {p.familyPremium.byName ? `${p.familyPremium.byName}님이` : '가족이'} 구독해서 함께 쓰고 있어요.
               </Text>
             )}
+            {p.paywallCoupon ? null : couponBox}
             {TEST_MODE && p.ownPremium && (
               <Pressable onPress={() => p.setTestPremium(false)} style={[styles.secondary, { marginTop: 12 }]}>
                 <Text style={styles.secondaryText}>테스트: 프리미엄 끄기</Text>
@@ -181,7 +188,7 @@ export default function Paywall() {
                 </Pressable>
               </>
             )}
-            {couponBox}
+            {p.paywallCoupon ? null : couponBox}
           </>
         )}
       </ScrollView>
@@ -192,6 +199,28 @@ export default function Paywall() {
 function fmtDate(iso: string): string {
   const d = new Date(iso);
   return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
+}
+
+/** 통계·가족 화면 위에 보여 주는 프리미엄 / 쿠폰 등록 카드 */
+export function PremiumCard() {
+  const p = usePremium();
+  return (
+    <View style={styles.pcard}>
+      <Pressable onPress={() => p.openPaywall()} style={{ flex: 1 }}>
+        <Text style={styles.pcardTitle}>⭐ 꼬물노트 프리미엄</Text>
+        <Text style={styles.pcardDesc}>
+          {p.isPremium
+            ? p.couponUntil && !p.ownPremium
+              ? `쿠폰으로 ${fmtDate(p.couponUntil)}까지 쓰는 중`
+              : '프리미엄을 쓰고 있어요 ✅'
+            : '추세 그래프 · 패턴 시계 · 성장 비교 · 리포트'}
+        </Text>
+      </Pressable>
+      <Pressable onPress={p.openCoupon} style={styles.pcardBtn}>
+        <Text style={styles.pcardBtnText}>🎟️ 쿠폰 등록</Text>
+      </Pressable>
+    </View>
+  );
 }
 
 /** 잠긴 기능 자리에 보여 주는 카드 */
@@ -273,6 +302,21 @@ const styles = StyleSheet.create({
     backgroundColor: C.bg,
   },
   couponBtn: { backgroundColor: C.feedDeep, borderRadius: 12, paddingVertical: 13, alignItems: 'center', marginTop: 10 },
+  pcard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#FFF3EC',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: C.feedDeep,
+    padding: 14,
+    marginBottom: 12,
+  },
+  pcardTitle: { fontSize: 16, fontWeight: '800', color: C.feedDeep },
+  pcardDesc: { fontSize: 13, color: C.text, marginTop: 3 },
+  pcardBtn: { backgroundColor: C.feedDeep, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
+  pcardBtnText: { color: '#fff', fontWeight: '800', fontSize: 14 },
   locked: {
     backgroundColor: C.card,
     borderRadius: 16,

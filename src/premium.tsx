@@ -42,6 +42,10 @@ type PremiumState = {
   /** 어떤 기능을 보려다 결제 화면이 열렸는지 (안내 문구에 써요) */
   paywallReason?: string;
   openPaywall: (reason?: string) => void;
+  /** 결제 화면을 쿠폰 입력 칸이 열린 채로 열어요 */
+  openCoupon: () => void;
+  /** 이번에 결제 화면을 쿠폰 입력으로 열었는지 */
+  paywallCoupon: boolean;
   closePaywall: () => void;
   buy: (plan: Plan) => Promise<'done' | 'cancelled'>;
   restore: () => Promise<boolean>;
@@ -73,7 +77,7 @@ export function PremiumProvider({ children, family }: { children: ReactNode; fam
     loadCouponUntil().then(setMyCouponUntil);
   }, []);
   const [plans, setPlans] = useState<Plan[]>(SAMPLE_PLANS);
-  const [paywall, setPaywall] = useState<{ open: boolean; reason?: string }>({ open: false });
+  const [paywall, setPaywall] = useState<{ open: boolean; reason?: string; coupon?: boolean }>({ open: false });
 
   useEffect(() => {
     if (TEST_MODE) {
@@ -236,6 +240,8 @@ export function PremiumProvider({ children, family }: { children: ReactNode; fam
       paywallOpen: paywall.open,
       paywallReason: paywall.reason,
       openPaywall: (reason) => setPaywall({ open: true, reason }),
+      openCoupon: () => setPaywall({ open: true, coupon: true }),
+      paywallCoupon: !!paywall.coupon,
       closePaywall: () => setPaywall({ open: false }),
       buy,
       restore,
