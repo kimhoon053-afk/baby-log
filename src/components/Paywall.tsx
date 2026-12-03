@@ -43,7 +43,7 @@ export default function Paywall() {
       <TextInput
         value={code}
         onChangeText={(t) => setCode(t.toUpperCase())}
-        placeholder="예) WELCOME30"
+        placeholder="쿠폰 코드를 입력하세요"
         placeholderTextColor={C.sub}
         autoCapitalize="characters"
         autoCorrect={false}
