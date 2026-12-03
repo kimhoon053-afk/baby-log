@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { TEST_MODE, usePremium, type Plan } from '../premium';
 import { C } from '../theme';
@@ -17,6 +17,48 @@ export default function Paywall() {
   const p = usePremium();
   const [selected, setSelected] = useState<Plan['id']>('annual');
   const [busy, setBusy] = useState(false);
+
+  const [couponOpen, setCouponOpen] = useState(false);
+  const [code, setCode] = useState('');
+
+  const onCoupon = async () => {
+    if (!code.trim()) return;
+    setBusy(true);
+    try {
+      const until = await p.redeem(code);
+      setCode('');
+      setCouponOpen(false);
+      p.closePaywall();
+      Alert.alert('쿠폰이 적용됐어요 🎉', `${fmtDate(until)}까지 프리미엄을 무료로 쓸 수 있어요.`);
+    } catch (e) {
+      Alert.alert('쿠폰을 쓸 수 없어요', (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const couponBox = couponOpen ? (
+    <View style={styles.card}>
+      <Text style={styles.featureTitle}>🎟️ 쿠폰 코드 입력</Text>
+      <TextInput
+        value={code}
+        onChangeText={(t) => setCode(t.toUpperCase())}
+        placeholder="예) WELCOME30"
+        placeholderTextColor={C.sub}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        style={styles.input}
+        onSubmitEditing={onCoupon}
+      />
+      <Pressable onPress={onCoupon} disabled={busy || !code.trim()} style={[styles.couponBtn, !code.trim() && { opacity: 0.5 }]}>
+        {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.lockedBtnText}>쿠폰 쓰기</Text>}
+      </Pressable>
+    </View>
+  ) : (
+    <Pressable onPress={() => setCouponOpen(true)} style={styles.secondary}>
+      <Text style={styles.secondaryText}>🎟️ 쿠폰 코드가 있어요</Text>
+    </Pressable>
+  );
 
   const plan = p.plans.find((x) => x.id === selected) ?? p.plans[0];
 
@@ -75,7 +117,11 @@ export default function Paywall() {
         {p.isPremium ? (
           <View style={[styles.card, { alignItems: 'center' }]}>
             <Text style={styles.featureTitle}>지금 프리미엄을 쓰고 있어요 ✅</Text>
-            {!p.ownPremium && p.familyPremium && (
+            {!p.ownPremium && p.couponUntil ? (
+              <Text style={[styles.featureDesc, { marginTop: 6, textAlign: 'center' }]}>
+                🎟️ 쿠폰으로 {fmtDate(p.couponUntil)}까지 무료로 쓰고 있어요.
+              </Text>
+            ) : !p.ownPremium && p.familyPremium && (
               <Text style={[styles.featureDesc, { marginTop: 6, textAlign: 'center' }]}>
                 {p.familyPremium.byName ? `${p.familyPremium.byName}님이` : '가족이'} 구독해서 함께 쓰고 있어요.
               </Text>
@@ -135,11 +181,17 @@ export default function Paywall() {
                 </Pressable>
               </>
             )}
+            {couponBox}
           </>
         )}
       </ScrollView>
     </Modal>
   );
+}
+
+function fmtDate(iso: string): string {
+  const d = new Date(iso);
+  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
 }
 
 /** 잠긴 기능 자리에 보여 주는 카드 */
@@ -207,6 +259,20 @@ const styles = StyleSheet.create({
   fine: { fontSize: 12, color: C.sub, marginTop: 10, textAlign: 'center', lineHeight: 18 },
   secondary: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 14 },
   secondaryText: { color: C.sub, fontSize: 14, textDecorationLine: 'underline' },
+  input: {
+    borderWidth: 1,
+    borderColor: C.line,
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontSize: 18,
+    fontWeight: '700',
+    letterSpacing: 1,
+    color: C.text,
+    marginTop: 12,
+    backgroundColor: C.bg,
+  },
+  couponBtn: { backgroundColor: C.feedDeep, borderRadius: 12, paddingVertical: 13, alignItems: 'center', marginTop: 10 },
   locked: {
     backgroundColor: C.card,
     borderRadius: 16,
