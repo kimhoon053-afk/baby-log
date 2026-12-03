@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import LineChart from '../components/LineChart';
-import { Locked } from '../components/Paywall';
+import { Locked, PremiumCard } from '../components/Paywall';
 import PatternClock from '../components/PatternClock';
 import { durationLabel } from '../format';
 import { usePremium } from '../premium';
@@ -67,6 +67,7 @@ export default function StatsScreen({
           )}
         </Pressable>
       </View>
+      <PremiumCard />
       <View style={styles.segment}>
         {tabs.map(([key, label, paid]) => (
           <Pressable

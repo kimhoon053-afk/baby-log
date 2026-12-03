@@ -4,6 +4,7 @@ import { AppState, Platform } from 'react-native';
 import Purchases, { PACKAGE_TYPE, type PurchasesPackage } from 'react-native-purchases';
 
 import { PREMIUM_ENTITLEMENT, REVENUECAT_ANDROID_KEY } from './config';
+import { loadCouponUntil, redeemCoupon } from './coupon';
 import { fetchFamilyPremium, setFamilyPremium, type Family, type FamilyPremium } from './family';
 
 // 프리미엄(유료 구독) 상태를 앱 전체에 알려 주는 곳입니다.
@@ -41,10 +42,18 @@ type PremiumState = {
   /** 어떤 기능을 보려다 결제 화면이 열렸는지 (안내 문구에 써요) */
   paywallReason?: string;
   openPaywall: (reason?: string) => void;
+  /** 결제 화면을 쿠폰 입력 칸이 열린 채로 열어요 */
+  openCoupon: () => void;
+  /** 이번에 결제 화면을 쿠폰 입력으로 열었는지 */
+  paywallCoupon: boolean;
   closePaywall: () => void;
   buy: (plan: Plan) => Promise<'done' | 'cancelled'>;
   restore: () => Promise<boolean>;
   setTestPremium: (on: boolean) => void;
+  /** 쿠폰으로 받은 프리미엄이 끝나는 날 (이 휴대폰 또는 가족). 없으면 null */
+  couponUntil: string | null;
+  /** 쿠폰 코드를 넣어 프리미엄 받기. 끝나는 날을 돌려줘요. */
+  redeem: (code: string) => Promise<string>;
 };
 
 const Ctx = createContext<PremiumState | null>(null);
@@ -61,8 +70,14 @@ export function PremiumProvider({ children, family }: { children: ReactNode; fam
   const [ownUntil, setOwnUntil] = useState<string | null>(null);
   const [familyPremium, setFamilyPremiumState] = useState<FamilyPremium | null>(null);
   const [tick, setTick] = useState(0);
+  /** 가족 공유를 안 할 때 이 휴대폰에 쓴 쿠폰 기간 */
+  const [myCouponUntil, setMyCouponUntil] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadCouponUntil().then(setMyCouponUntil);
+  }, []);
   const [plans, setPlans] = useState<Plan[]>(SAMPLE_PLANS);
-  const [paywall, setPaywall] = useState<{ open: boolean; reason?: string }>({ open: false });
+  const [paywall, setPaywall] = useState<{ open: boolean; reason?: string; coupon?: boolean }>({ open: false });
 
   useEffect(() => {
     if (TEST_MODE) {
@@ -197,8 +212,24 @@ export function PremiumProvider({ children, family }: { children: ReactNode; fam
     return !!ent;
   }, [ownPremium]);
 
+  const redeem = useCallback(
+    async (code: string) => {
+      const until = await redeemCoupon(code, family);
+      if (family) setTick((t) => t + 1);
+      else setMyCouponUntil(until);
+      return until;
+    },
+    [family],
+  );
+
   const familyActive = !!familyPremium && new Date(familyPremium.until).getTime() > Date.now();
-  const isPremium = ownPremium || familyActive;
+  const myCouponActive = !!myCouponUntil && new Date(myCouponUntil).getTime() > Date.now();
+  const familyCoupon = familyActive && familyPremium?.byName === '쿠폰' ? familyPremium.until : null;
+  const couponUntil = [familyCoupon, myCouponActive ? myCouponUntil : null]
+    .filter((x): x is string => !!x)
+    .sort()
+    .pop() ?? null;
+  const isPremium = ownPremium || familyActive || myCouponActive;
 
   const value = useMemo<PremiumState>(
     () => ({
@@ -209,12 +240,16 @@ export function PremiumProvider({ children, family }: { children: ReactNode; fam
       paywallOpen: paywall.open,
       paywallReason: paywall.reason,
       openPaywall: (reason) => setPaywall({ open: true, reason }),
+      openCoupon: () => setPaywall({ open: true, coupon: true }),
+      paywallCoupon: !!paywall.coupon,
       closePaywall: () => setPaywall({ open: false }),
       buy,
       restore,
       setTestPremium,
+      couponUntil,
+      redeem,
     }),
-    [isPremium, ownPremium, familyActive, familyPremium, plans, paywall, buy, restore, setTestPremium],
+    [isPremium, ownPremium, familyActive, familyPremium, plans, paywall, buy, restore, setTestPremium, couponUntil, redeem],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
