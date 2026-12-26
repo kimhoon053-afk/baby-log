@@ -6,7 +6,7 @@ export const SUPABASE_KEY = 'sb_publishable_0DPM8BzNdRfgrfFdJPBYag_IUTa4NN6';
 
 // 구독 결제(RevenueCat)의 안드로이드 공개 키입니다. (RevenueCat 대시보드 → API keys → Google Play, goog_ 로 시작)
 // 비어 있으면 시험용 앱에서만 '테스트 모드'로 프리미엄을 켜 볼 수 있고, 스토어용 앱에서는 구독을 살 수 없어요.
-export const REVENUECAT_ANDROID_KEY = '';
+export const REVENUECAT_ANDROID_KEY = 'goog_igzNDeqbjDMxjVIobptdJxpPTft';
 /** RevenueCat 에서 만든 권한(Entitlement) 이름 */
 export const PREMIUM_ENTITLEMENT = 'premium';
 
