@@ -76,6 +76,10 @@ begin
     end if;
     select greatest(coalesce(premium_until, now()), now()) into base
       from public.babies where id = b for update;
+    -- 가족 중 누가 구독 중이면 그 기간 뒤에 이어서
+    select greatest(base, coalesce(max(s.until), base)) into base
+      from public.members m join public.subscriptions s on s.user_id = m.user_id
+      where m.baby_id = b;
     new_until := base + make_interval(days => k.days);
     update public.babies
       set premium_until = new_until, premium_by_name = '쿠폰'
@@ -83,6 +87,8 @@ begin
   else
     select greatest(coalesce(max(until), now()), now()) into base
       from public.coupon_premium where user_id = uid;
+    select greatest(base, coalesce(max(s.until), base)) into base
+      from public.subscriptions s where s.user_id = uid;
     new_until := base + make_interval(days => k.days);
     insert into public.coupon_premium (user_id, until) values (uid, new_until)
       on conflict (user_id) do update set until = excluded.until;

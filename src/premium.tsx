@@ -1,17 +1,20 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
-import Purchases, { PACKAGE_TYPE, type PurchasesPackage } from 'react-native-purchases';
+import Purchases, { PACKAGE_TYPE, PURCHASES_ERROR_CODE, type PurchasesPackage } from 'react-native-purchases';
 
 import { PREMIUM_ENTITLEMENT, REVENUECAT_ANDROID_KEY } from './config';
 import { loadCouponUntil, redeemCoupon } from './coupon';
-import { fetchFamilyPremium, setFamilyPremium, type Family, type FamilyPremium } from './family';
+import { fetchFamilyPremium, syncMySubscription, type Family, type FamilyPremium } from './family';
+import { ensureSignedIn } from './supabase';
 
 // 프리미엄(유료 구독) 상태를 앱 전체에 알려 주는 곳입니다.
 // - 결제 키가 있으면: 구글 플레이 정기 구독(RevenueCat)으로 확인해요.
-// - 결제 키가 비어 있으면: '테스트 모드'. 결제 화면에서 프리미엄을 직접 켜고 끌 수 있어요.
+// - 결제 키가 없으면: 개발 중이거나 시험용 앱(eas.json 의 preview)일 때만 '테스트 모드'.
+//   스토어용 앱에서는 테스트 모드가 절대 켜지지 않아요. (누구나 공짜로 프리미엄을 켜는 일을 막아요)
 
-export const TEST_MODE = !REVENUECAT_ANDROID_KEY || Platform.OS !== 'android';
+const BILLING_READY = !!REVENUECAT_ANDROID_KEY && Platform.OS === 'android';
+export const TEST_MODE = !BILLING_READY && (__DEV__ || process.env.EXPO_PUBLIC_PREMIUM_TEST === '1');
 const TEST_KEY = 'baby-log/premium-test/v1';
 
 export type Plan = {
@@ -30,6 +33,8 @@ const SAMPLE_PLANS: Plan[] = [
   { id: 'monthly', title: '1개월', price: '₩2,900', trial: true },
 ];
 
+export type BuyResult = 'done' | 'cancelled' | 'pending';
+
 type PremiumState = {
   /** 내가 구독했거나, 같은 가족 누군가가 구독했으면 true */
   isPremium: boolean;
@@ -47,7 +52,7 @@ type PremiumState = {
   /** 이번에 결제 화면을 쿠폰 입력으로 열었는지 */
   paywallCoupon: boolean;
   closePaywall: () => void;
-  buy: (plan: Plan) => Promise<'done' | 'cancelled'>;
+  buy: (plan: Plan) => Promise<BuyResult>;
   restore: () => Promise<boolean>;
   setTestPremium: (on: boolean) => void;
   /** 쿠폰으로 받은 프리미엄이 끝나는 날 (이 휴대폰 또는 가족). 없으면 null */
@@ -64,6 +69,15 @@ type Info = { entitlements: { active: Record<string, { expirationDate: string | 
 
 const FAR_FUTURE = '2099-12-31T00:00:00.000Z';
 
+/** 결제하기 전에, 결제 기록이 이 사람(익명 사용자 id)에게 묶이도록 해요. */
+async function linkBuyer(): Promise<void> {
+  try {
+    await Purchases.logIn(await ensureSignedIn());
+  } catch {
+    // 지금 안 돼도 결제는 할 수 있어요. 가족 공유를 시작할 때 다시 묶어요.
+  }
+}
+
 export function PremiumProvider({ children, family }: { children: ReactNode; family: Family | null }) {
   const [ownPremium, setPremium] = useState(false);
   /** 내 구독이 끝나는 날 (평생/테스트는 아주 먼 날) */
@@ -76,8 +90,16 @@ export function PremiumProvider({ children, family }: { children: ReactNode; fam
   useEffect(() => {
     loadCouponUntil().then(setMyCouponUntil);
   }, []);
-  const [plans, setPlans] = useState<Plan[]>(SAMPLE_PLANS);
+  const [plans, setPlans] = useState<Plan[]>(TEST_MODE ? SAMPLE_PLANS : []);
   const [paywall, setPaywall] = useState<{ open: boolean; reason?: string; coupon?: boolean }>({ open: false });
+
+  /** RevenueCat 이 알려 준 내 구독 상태를 반영하고, 구독 중인지 돌려줘요. */
+  const applyInfo = useCallback((info: Info): boolean => {
+    const ent = info.entitlements.active[PREMIUM_ENTITLEMENT];
+    setPremium(!!ent);
+    setOwnUntil(ent ? (ent.expirationDate ?? FAR_FUTURE) : null);
+    return !!ent;
+  }, []);
 
   useEffect(() => {
     if (TEST_MODE) {
@@ -89,10 +111,9 @@ export function PremiumProvider({ children, family }: { children: ReactNode; fam
         .catch(() => {});
       return;
     }
+    if (!BILLING_READY) return;
     const onInfo = (info: Info) => {
-      const ent = info.entitlements.active[PREMIUM_ENTITLEMENT];
-      setPremium(!!ent);
-      setOwnUntil(ent ? (ent.expirationDate ?? FAR_FUTURE) : null);
+      applyInfo(info);
     };
     try {
       if (!configured) {
@@ -164,53 +185,64 @@ export function PremiumProvider({ children, family }: { children: ReactNode; fam
     };
   }, [family, tick]);
 
-  // 내가 구독 중이면 가족 모두가 쓸 수 있게 가족 정보에 적어 둬요.
+  // 가족 공유 중이면, 결제 기록을 이 가족 구성원의 이름표(익명 사용자 id)에 묶어 둬요.
+  const userId = family?.userId;
   useEffect(() => {
-    if (!family || !ownUntil) return;
-    if (familyPremium && familyPremium.until >= ownUntil) return;
-    setFamilyPremium(family, ownUntil).then(() => setTick((t) => t + 1));
+    if (!BILLING_READY || !userId) return;
+    Purchases.logIn(userId)
+      .then((r) => applyInfo(r.customerInfo as Info))
+      .catch(() => {});
+  }, [userId, applyInfo]);
+
+  // 내 구독이 아직 가족 정보에 안 보이면 서버에 다시 확인해 달라고 해요. (같은 내용으로는 한 번만)
+  const synced = useRef('');
+  useEffect(() => {
+    if (!BILLING_READY || !family || !ownUntil) return;
+    if (familyPremium && Date.parse(familyPremium.until) >= Date.parse(ownUntil)) return;
+    const key = `${family.babyId}:${ownUntil}`;
+    if (synced.current === key) return;
+    synced.current = key;
+    // 결제 기록을 내 id 에 먼저 묶은 다음에 확인해야, 가족 공유 전에 산 구독도 찾을 수 있어요.
+    Purchases.logIn(family.userId)
+      .catch(() => {})
+      .then(syncMySubscription)
+      .then(() => setTick((t) => t + 1));
   }, [family, ownUntil, familyPremium]);
 
-  const setTestPremium = useCallback(
-    (on: boolean) => {
-      setPremium(on);
-      setOwnUntil(on ? FAR_FUTURE : null);
-      AsyncStorage.setItem(TEST_KEY, on ? '1' : '0').catch(() => {});
-      // 테스트로 끌 때는 가족 프리미엄도 같이 꺼요.
-      if (!on && family) setFamilyPremium(family, null).then(() => setTick((t) => t + 1));
-    },
-    [family],
-  );
+  const setTestPremium = useCallback((on: boolean) => {
+    if (!TEST_MODE) return;
+    setPremium(on);
+    setOwnUntil(on ? FAR_FUTURE : null);
+    AsyncStorage.setItem(TEST_KEY, on ? '1' : '0').catch(() => {});
+  }, []);
 
   const buy = useCallback(
-    async (plan: Plan): Promise<'done' | 'cancelled'> => {
-      if (TEST_MODE || !plan.pkg) {
+    async (plan: Plan): Promise<BuyResult> => {
+      if (TEST_MODE) {
         setTestPremium(true);
         return 'done';
       }
+      if (!plan.pkg) throw new Error('결제 정보를 불러오지 못했어요. 잠시 후 다시 해 주세요.');
       try {
+        await linkBuyer();
         const r = await Purchases.purchasePackage(plan.pkg);
-        const ent = (r.customerInfo as Info).entitlements.active[PREMIUM_ENTITLEMENT];
-        const ok = !!ent;
-        setPremium(ok);
-        setOwnUntil(ent ? (ent.expirationDate ?? FAR_FUTURE) : null);
-        return ok ? 'done' : 'cancelled';
+        // 결제는 됐는데 확인이 늦을 때도 있어서, 그때는 '취소'가 아니라 기다려 달라고 안내해요.
+        return applyInfo(r.customerInfo as Info) ? 'done' : 'pending';
       } catch (e) {
         if ((e as { userCancelled?: boolean }).userCancelled) return 'cancelled';
+        if ((e as { code?: string }).code === PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) return 'pending';
         throw new Error('결제를 마치지 못했어요. 잠시 후 다시 해 주세요.');
       }
     },
-    [setTestPremium],
+    [setTestPremium, applyInfo],
   );
 
   const restore = useCallback(async () => {
     if (TEST_MODE) return ownPremium;
-    const info = (await Purchases.restorePurchases()) as Info;
-    const ent = info.entitlements.active[PREMIUM_ENTITLEMENT];
-    setPremium(!!ent);
-    setOwnUntil(ent ? (ent.expirationDate ?? FAR_FUTURE) : null);
-    return !!ent;
-  }, [ownPremium]);
+    if (!BILLING_READY) return false;
+    await linkBuyer();
+    return applyInfo((await Purchases.restorePurchases()) as Info);
+  }, [ownPremium, applyInfo]);
 
   const redeem = useCallback(
     async (code: string) => {

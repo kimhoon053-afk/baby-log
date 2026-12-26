@@ -39,5 +39,14 @@
 - 수유·기저귀·수면 버튼을 누르면 짧은 소리와 진동. 밤 10시~아침 7시에는 소리 없이 (알림 메뉴에서 켜고 끄기)
 - 서버 푸시: `supabase/push.sql`을 SQL Editor에서 실행하면 서버가 1분마다 마지막 수유 시각을 보고, 가족 각자의 휴대폰에 알림을 보내요. 진짜 앱으로 설치한 휴대폰에서만 작동하고, Expo Go에서는 예전처럼 휴대폰 안에서 알림을 예약해요.
 
+## 5단계: 프리미엄 구독 (RevenueCat)
+- `src/config.ts`의 `REVENUECAT_ANDROID_KEY`가 비어 있으면 시험용 앱(preview)에서만 테스트 모드로 프리미엄을 켤 수 있어요. 스토어용 앱에서는 켜지지 않아요.
+- 구독 기간은 서버 함수 `supabase/functions/premium-sync`만 적어요. RevenueCat 웹훅이 결제·갱신·해지·환불 때마다 부르고, 함수는 RevenueCat에 직접 물어본 결과를 `subscriptions` 표에 저장해요.
+- 설정 순서
+  1. SQL Editor에서 `supabase/premium.sql`, `supabase/coupons.sql`을 차례로 실행
+  2. Supabase → Edge Functions에서 `premium-sync`를 만들고(Verify JWT 끄기) `index.ts` 내용을 넣어 배포
+  3. 비밀 값 `RC_SECRET_KEY`(RevenueCat V1 비밀 키)와 `RC_WEBHOOK_AUTH`(직접 정한 긴 암호) 넣기
+  4. RevenueCat → Integrations → Webhooks에 함수 주소와 같은 암호 넣기
+
 ## 앞으로 할 일
 - 다듬기와 출시
