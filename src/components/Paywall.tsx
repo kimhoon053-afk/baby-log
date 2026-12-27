@@ -180,7 +180,8 @@ export default function Paywall() {
             </Pressable>
             {plan?.trial && (
               <Text style={styles.trial}>
-                처음 7일은 무료예요. 7일 안에 해지하면 돈이 나가지 않고, 그 뒤에 {plan.price}이 결제돼요.
+                처음 7일은 무료예요. 계속 쓰려면 무료 기간이 끝나기 전에 구글 플레이에서 {plan.price} 결제에 동의해
+                주세요. 동의하지 않으면 돈이 나가지 않고 저절로 끝나요.
               </Text>
             )}
             {TEST_MODE ? (
