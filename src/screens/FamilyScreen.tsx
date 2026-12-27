@@ -13,6 +13,7 @@ import {
   View,
 } from 'react-native';
 
+import AppInfo from '../components/AppInfo';
 import { PremiumCard } from '../components/Paywall';
 import { createFamily, joinFamily, leaveFamily, listMembers, type Family, type Member } from '../family';
 import type { LogEntry } from '../types';
@@ -45,6 +46,7 @@ export default function FamilyScreen({ family, onFamilyChange, loadLocalEntries 
         ) : (
           <Setup onDone={onFamilyChange} loadLocalEntries={loadLocalEntries} />
         )}
+        <AppInfo />
       </ScrollView>
     </KeyboardAvoidingView>
   );

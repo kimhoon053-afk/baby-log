@@ -109,27 +109,24 @@ export async function leaveFamily(f: Family): Promise<void> {
 
 export type FamilyPremium = { until: string; byName: string | null };
 
-/** 가족 중 누군가 구독 중이면 그 정보 (supabase/premium.sql 을 실행해야 동작해요) */
+/** 가족 중 누군가 구독 중이거나 쿠폰을 썼으면 그 정보 (supabase/premium.sql 을 실행해야 동작해요) */
 export async function fetchFamilyPremium(babyId: string): Promise<FamilyPremium | null> {
   try {
-    const { data, error } = await supabase!
-      .from('babies')
-      .select('premium_until, premium_by_name')
-      .eq('id', babyId)
-      .maybeSingle();
-    if (error || !data?.premium_until) return null;
-    return { until: data.premium_until as string, byName: (data.premium_by_name as string | null) ?? null };
+    const { data, error } = await supabase!.rpc('family_premium', { b: babyId }).maybeSingle();
+    const row = data as { until: string; by_name: string | null } | null;
+    if (error || !row?.until) return null;
+    return { until: row.until, byName: row.by_name };
   } catch {
     return null;
   }
 }
 
-/** 이 가족의 프리미엄 기간을 적어요. until 이 null 이면 꺼요. */
-export async function setFamilyPremium(f: Family, until: string | null): Promise<void> {
+/** 내 구독을 서버가 다시 확인하게 해요. (서버가 RevenueCat 에 직접 물어보고 적어요) */
+export async function syncMySubscription(): Promise<void> {
   try {
-    await supabase!.rpc('set_family_premium', { b: f.babyId, until, by_name: f.myName });
+    await supabase!.functions.invoke('premium-sync', { method: 'POST' });
   } catch {
-    // 인터넷이 없거나 아직 premium.sql 을 실행하지 않았으면 다음에 다시 시도해요.
+    // 실패해도 괜찮아요. 결제가 바뀔 때마다 RevenueCat 이 서버에 따로 알려 줘요.
   }
 }
 

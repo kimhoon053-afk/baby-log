@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { COMPANY_URL, PRIVACY_URL } from '../config';
 import { TEST_MODE, usePremium, type Plan } from '../premium';
 import { C } from '../theme';
 
@@ -75,6 +76,9 @@ export default function Paywall() {
       if (r === 'done') {
         p.closePaywall();
         Alert.alert('프리미엄이 시작됐어요 🎉', TEST_MODE ? '(테스트 모드라 실제 결제는 되지 않았어요)' : '고마워요!');
+      } else if (r === 'pending') {
+        p.closePaywall();
+        Alert.alert('결제를 확인하고 있어요', '확인이 끝나면 프리미엄이 자동으로 켜져요. 조금만 기다려 주세요.');
       }
     } catch (e) {
       Alert.alert('결제 오류', (e as Error).message);
@@ -159,7 +163,13 @@ export default function Paywall() {
               </Pressable>
             ))}
 
-            <Pressable onPress={onBuy} disabled={busy} style={styles.buy}>
+            {p.plans.length === 0 && (
+              <Text style={styles.trial}>
+                구독 상품을 불러오지 못했어요. 인터넷 연결을 확인하고 앱을 다시 열어 주세요.
+              </Text>
+            )}
+
+            <Pressable onPress={onBuy} disabled={busy || !plan} style={[styles.buy, !plan && { opacity: 0.4 }]}>
               {busy ? (
                 <ActivityIndicator color="#fff" />
               ) : (
@@ -170,7 +180,8 @@ export default function Paywall() {
             </Pressable>
             {plan?.trial && (
               <Text style={styles.trial}>
-                처음 7일은 무료예요. 7일 안에 해지하면 돈이 나가지 않고, 그 뒤에 {plan.price}이 결제돼요.
+                처음 7일은 무료예요. 계속 쓰려면 무료 기간이 끝나기 전에 구글 플레이에서 {plan.price} 결제에 동의해
+                주세요. 동의하지 않으면 돈이 나가지 않고 저절로 끝나요.
               </Text>
             )}
             {TEST_MODE ? (
@@ -189,6 +200,14 @@ export default function Paywall() {
               </>
             )}
             {p.paywallCoupon ? null : couponBox}
+            <View style={styles.links}>
+              <Pressable onPress={() => Linking.openURL(PRIVACY_URL).catch(() => {})} hitSlop={8}>
+                <Text style={styles.link}>개인정보처리방침</Text>
+              </Pressable>
+              <Pressable onPress={() => Linking.openURL(COMPANY_URL).catch(() => {})} hitSlop={8}>
+                <Text style={styles.link}>사업자 정보</Text>
+              </Pressable>
+            </View>
           </>
         )}
       </ScrollView>
@@ -286,6 +305,8 @@ const styles = StyleSheet.create({
   },
   buyText: { color: '#fff', fontSize: 17, fontWeight: '800' },
   fine: { fontSize: 12, color: C.sub, marginTop: 10, textAlign: 'center', lineHeight: 18 },
+  links: { flexDirection: 'row', justifyContent: 'center', gap: 20, marginTop: 8 },
+  link: { fontSize: 12, color: C.sub, textDecorationLine: 'underline' },
   secondary: { alignSelf: 'center', paddingVertical: 10, paddingHorizontal: 14 },
   secondaryText: { color: C.sub, fontSize: 14, textDecorationLine: 'underline' },
   input: {

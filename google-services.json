@@ -7,9 +7,9 @@
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:149910050703:android:c07c347996c3c12eb35dfa",
+        "mobilesdk_app_id": "1:149910050703:android:ebf10a03d5c96c9db35dfa",
         "android_client_info": {
-          "package_name": "com.babylog.app"
+          "package_name": "com.moalab.kkomulnote"
         }
       },
       "oauth_client": [],
