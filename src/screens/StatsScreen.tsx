@@ -4,10 +4,11 @@ import { ActivityIndicator, Alert, ScrollView, Pressable, StyleSheet, Text, View
 import LineChart from '../components/LineChart';
 import { Locked, PremiumCard } from '../components/Paywall';
 import PatternClock from '../components/PatternClock';
-import { durationLabel } from '../format';
+import { durationLabel, medLabel, tempLabel, timeLabel } from '../format';
+import { FEVER_C } from '../health';
 import { usePremium } from '../premium';
 import { shareReport } from '../report';
-import { activeDays, average, computeDay, computeRange, computeWeeks, startOfDay, type DayStats } from '../stats';
+import { activeDays, average, computeDay, computeRange, computeWeeks, healthOfDay, startOfDay, type DayStats } from '../stats';
 import { C } from '../theme';
 import type { LogEntry } from '../types';
 
@@ -226,6 +227,49 @@ function TodayView({ entries, now }: { entries: LogEntry[]; now: number }) {
 
       <Text style={styles.section}>오늘 하루 흐름</Text>
       <DayTimeline entries={entries} dayStart={d.start} now={now} />
+      <HealthList entries={entries} days={[d]} />
+    </View>
+  );
+}
+
+/** 체온·투약 기록을 날짜별로. 기록이 하나도 없으면 아무것도 안 보여요. */
+function HealthList({ entries, days }: { entries: LogEntry[]; days: DayStats[] }) {
+  const groups = [...days]
+    .reverse()
+    .map((d) => ({ d, ...healthOfDay(entries, d.start, d.end) }))
+    .filter((g) => g.temps.length + g.meds.length > 0);
+  if (groups.length === 0) return null;
+  return (
+    <View>
+      <Text style={styles.section}>체온 · 투약</Text>
+      {groups.map(({ d, temps, meds }) => {
+        const date = new Date(d.start);
+        const max = Math.max(...temps.map((e) => e.tempC ?? 0));
+        return (
+          <View key={d.start} style={[styles.card, { marginTop: 0, marginBottom: 10 }]}>
+            <View style={styles.chartHead}>
+              <Text style={styles.chartTitle}>
+                {days.length > 1 ? `${date.getMonth() + 1}/${date.getDate()} (${WEEKDAYS[date.getDay()]})` : '오늘'}
+              </Text>
+              {temps.length > 0 && (
+                <Text style={[styles.chartAvg, { color: max >= FEVER_C ? C.danger : C.healthDeep }]}>
+                  최고 {tempLabel(max)}
+                </Text>
+              )}
+            </View>
+            {[...temps, ...meds]
+              .sort((a, b) => a.startAt.localeCompare(b.startAt))
+              .map((e) => (
+                <View key={e.id} style={styles.healthRow}>
+                  <Text style={styles.healthTime}>{timeLabel(e.startAt)}</Text>
+                  <Text style={[styles.healthText, (e.tempC ?? 0) >= FEVER_C && { color: C.danger }]}>
+                    {e.kind === 'temp' ? `🌡️ ${tempLabel(e.tempC)}` : `💊 ${medLabel(e)}`}
+                  </Text>
+                </View>
+              ))}
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -334,6 +378,7 @@ function RangeView({ entries, now, days }: { entries: LogEntry[]; now: number; d
         avg={sleepAvg === null ? null : sleepAvg / 3600000}
         color={C.sleepDeep}
       />
+      <HealthList entries={entries} days={range} />
     </View>
   );
 }
@@ -469,6 +514,9 @@ const styles = StyleSheet.create({
     borderColor: C.line,
     marginTop: 12,
   },
+  healthRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 5 },
+  healthTime: { width: 82, fontSize: 14, color: C.sub },
+  healthText: { fontSize: 15, fontWeight: '600', color: C.text, flexShrink: 1 },
   lane: { flexDirection: 'row', alignItems: 'center', marginBottom: 10 },
   laneLabel: { width: 48, fontSize: 13, color: C.sub },
   laneTrack: { flex: 1, height: 18, backgroundColor: '#F6F1EC', borderRadius: 9, overflow: 'hidden' },

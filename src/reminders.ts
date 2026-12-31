@@ -54,6 +54,25 @@ export async function saveReminder(s: ReminderSettings): Promise<void> {
   await AsyncStorage.setItem(KEY, JSON.stringify(s));
 }
 
+const MODE_KEY = 'baby-log/reminder-mode/v1';
+
+/** 앱이 마지막으로 정한 알림 방식. 위젯이 앱 없이 알림을 다시 맞출 때 써요. */
+export type ReminderMode = { serverPush: boolean; notOnNightDuty: boolean };
+
+export async function loadReminderMode(): Promise<ReminderMode> {
+  try {
+    const raw = await AsyncStorage.getItem(MODE_KEY);
+    if (raw) return JSON.parse(raw) as ReminderMode;
+  } catch {
+    // 아래 기본값을 써요.
+  }
+  return { serverPush: false, notOnNightDuty: false };
+}
+
+export async function saveReminderMode(m: ReminderMode): Promise<void> {
+  await AsyncStorage.setItem(MODE_KEY, JSON.stringify(m));
+}
+
 /** 알림을 보내도 되는지 휴대폰에 물어봅니다. 허락하면 true. */
 export async function ensurePermission(): Promise<boolean> {
   if (Platform.OS === 'web') return false;

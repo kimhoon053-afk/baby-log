@@ -39,6 +39,16 @@ export function dayTitle(iso: string, now: number): string {
   return `${d.getMonth() + 1}월 ${d.getDate()}일 (${w})`;
 }
 
+export function tempLabel(c: number | undefined): string {
+  return c === undefined ? '-' : `${c.toFixed(1)}℃`;
+}
+
+/** '해열제 2.5ml' 처럼 약 이름과 양 */
+export function medLabel(e: LogEntry): string {
+  const amount = e.medAmount ? ` ${e.medAmount}${e.medUnit ?? ''}` : '';
+  return `${e.medName ?? '약'}${amount}`;
+}
+
 export function entryEmoji(e: LogEntry): string {
   switch (e.subtype) {
     case 'breast_left':
@@ -50,6 +60,10 @@ export function entryEmoji(e: LogEntry): string {
       return '💧';
     case 'poop':
       return '💩';
+    case 'temp':
+      return '🌡️';
+    case 'medicine':
+      return '💊';
     default:
       return '😴';
   }
@@ -67,6 +81,10 @@ export function entryTitle(e: LogEntry, now: number): string {
       return '기저귀 · 소변';
     case 'poop':
       return '기저귀 · 대변';
+    case 'temp':
+      return `체온 · ${tempLabel(e.tempC)}`;
+    case 'medicine':
+      return `투약 · ${medLabel(e)}`;
     default: {
       const end = e.endAt ? new Date(e.endAt).getTime() : now;
       const dur = durationLabel(end - new Date(e.startAt).getTime());

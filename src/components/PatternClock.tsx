@@ -64,7 +64,7 @@ export default function PatternClock({ entries, now, days = 7 }: { entries: LogE
       }
       for (const e of entries) {
         const s = new Date(e.startAt).getTime();
-        if (e.kind === 'sleep' || s < ds || s >= de) continue;
+        if ((e.kind !== 'feed' && e.kind !== 'diaper') || s < ds || s >= de) continue;
         const [x, y] = pt(angle(s, ds), r);
         out.push(
           <Circle

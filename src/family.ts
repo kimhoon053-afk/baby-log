@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { ensureSignedIn, supabase } from './supabase';
 import type { LogEntry } from './types';
-import { toRow } from './cloudStore';
+import { uploadEntries } from './cloudStore';
 import { removePushDevice } from './push';
 
 // 가족 공유 정보 (이 기기가 어느 아기의 가족인지)를 기억해 둡니다.
@@ -56,13 +56,7 @@ export async function createFamily(babyName: string, myName: string, localEntrie
     const b = data as BabyRow;
     const fam: Family = { babyId: b.id, babyName: b.name, inviteCode: b.invite_code, myName, userId };
     if (localEntries.length > 0) {
-      const rows = localEntries.map((e) =>
-        toRow({ ...e, babyId: b.id, createdBy: userId, createdByName: myName }),
-      );
-      for (let i = 0; i < rows.length; i += 500) {
-        const { error: upErr } = await supabase!.from('logs').upsert(rows.slice(i, i + 500));
-        if (upErr) throw upErr;
-      }
+      await uploadEntries(localEntries.map((e) => ({ ...e, babyId: b.id, createdBy: userId, createdByName: myName })));
     }
     await saveFamily(fam);
     return fam;

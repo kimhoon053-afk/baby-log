@@ -23,6 +23,14 @@ async function readAll(): Promise<LogEntry[]> {
   }
 }
 
+// 위젯에서 버튼을 빠르게 여러 번 눌러도 기록이 사라지지 않게, 읽고 쓰는 일을 한 번에 하나씩만 해요.
+let queue: Promise<unknown> = Promise.resolve();
+function oneAtATime(fn: () => Promise<void>): Promise<void> {
+  const run = queue.then(fn);
+  queue = run.catch(() => {});
+  return run;
+}
+
 async function writeAll(entries: LogEntry[]): Promise<void> {
   await AsyncStorage.setItem(KEY, JSON.stringify(entries));
 }
@@ -34,19 +42,34 @@ export const localStore: LogStore = {
       .filter((e) => e.babyId === babyId)
       .sort((a, b) => b.startAt.localeCompare(a.startAt));
   },
-  async save(entry) {
-    const all = await readAll();
-    const i = all.findIndex((e) => e.id === entry.id);
-    if (i >= 0) all[i] = entry;
-    else all.push(entry);
-    await writeAll(all);
+  save(entry) {
+    return oneAtATime(async () => {
+      const all = await readAll();
+      const i = all.findIndex((e) => e.id === entry.id);
+      if (i >= 0) all[i] = entry;
+      else all.push(entry);
+      await writeAll(all);
+    });
   },
-  async remove(id) {
-    const all = await readAll();
-    await writeAll(all.filter((e) => e.id !== id));
+  remove(id) {
+    return oneAtATime(async () => {
+      const all = await readAll();
+      await writeAll(all.filter((e) => e.id !== id));
+    });
   },
 };
 
-export function newId(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+// 체온·투약은 서버에서 다른 표(health_logs)에 저장해요. id 앞 글자로 어느 표의 기록인지 알 수 있어요.
+const HEALTH_PREFIX = 'h_';
+
+export function isHealthKind(kind: LogEntry['kind']): boolean {
+  return kind === 'temp' || kind === 'medicine';
+}
+
+export function isHealthId(id: string): boolean {
+  return id.startsWith(HEALTH_PREFIX);
+}
+
+export function newId(kind?: LogEntry['kind']): string {
+  return `${kind && isHealthKind(kind) ? HEALTH_PREFIX : ''}${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }

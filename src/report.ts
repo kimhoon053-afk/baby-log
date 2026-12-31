@@ -1,7 +1,8 @@
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
-import { durationLabel } from './format';
+import { durationLabel, medLabel, tempLabel, timeLabel } from './format';
+import { FEVER_C } from './health';
 import {
   ageDays,
   ageLabel,
@@ -14,7 +15,7 @@ import {
   type BabyProfile,
   type GrowthEntry,
 } from './growth';
-import { activeDays, average, computeRange, longestSleepByDay, startOfDay, type DayStats } from './stats';
+import { activeDays, average, computeRange, healthOfDay, longestSleepByDay, startOfDay, type DayStats } from './stats';
 import type { LogEntry } from './types';
 
 // 소아과 진료 때 보여 줄 리포트 (최근 14일 요약 + 성장 기록)를 PDF로 만들어 공유합니다.
@@ -68,6 +69,28 @@ export function buildReportHtml(
     })
     .join('');
 
+  const healthRows = [...range]
+    .reverse()
+    .map((d) => {
+      const { temps, meds } = healthOfDay(entries, d.start, d.end);
+      if (temps.length + meds.length === 0) return '';
+      const dt = new Date(d.start);
+      // 하루 안에서는 이른 시각부터
+      const t = [...temps]
+        .reverse()
+        .map((e) => {
+          const text = `${timeLabel(e.startAt)} ${tempLabel(e.tempC)}`;
+          return (e.tempC ?? 0) >= FEVER_C ? `<b class="hot">${text}</b>` : text;
+        })
+        .join('<br>');
+      const m = [...meds]
+        .reverse()
+        .map((e) => `${timeLabel(e.startAt)} ${esc(medLabel(e))}`)
+        .join('<br>');
+      return `<tr><td>${dt.getMonth() + 1}/${dt.getDate()} (${W[dt.getDay()]})</td><td>${t || '-'}</td><td>${m || '-'}</td></tr>`;
+    })
+    .join('');
+
   const recentGrowth = growth.slice(-5).reverse();
   const growthRows = recentGrowth
     .map((g) => {
@@ -95,6 +118,7 @@ export function buildReportHtml(
   table { width: 100%; border-collapse: collapse; }
   th, td { border-bottom: 1px solid #EFE8E1; padding: 6px 4px; text-align: center; }
   th { background: #FFF3EC; font-size: 12px; }
+  .hot { color: #D64545; }
   .p { color: #7A7787; font-size: 11px; }
   .foot { color: #7A7787; font-size: 10px; margin-top: 24px; }
 </style></head><body>
@@ -108,6 +132,13 @@ export function buildReportHtml(
 
 <h2>날짜별 기록</h2>
 <table><tr><th>날짜</th><th>수유(회)</th><th>분유(ml)</th><th>수유 간격</th><th>소변</th><th>대변</th><th>수면</th></tr>${rows}</table>
+
+${
+  healthRows
+    ? `<h2>체온 · 투약 기록</h2>
+<table><tr><th>날짜</th><th>체온</th><th>투약</th></tr>${healthRows}</table>`
+    : ''
+}
 
 <h2>성장 기록</h2>
 ${

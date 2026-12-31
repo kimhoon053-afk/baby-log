@@ -2,7 +2,7 @@
   "expo": {
     "name": "꼬물노트",
     "slug": "baby-log",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -53,6 +53,25 @@
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#7B67E0"
+        }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "LogWidget",
+              "label": "꼬물노트",
+              "description": "마지막 수유를 보고 바로 기록해요",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "previewImage": "./assets/widget-preview.png",
+              "updatePeriodMillis": 1800000
+            }
+          ]
         }
       ]
     ],

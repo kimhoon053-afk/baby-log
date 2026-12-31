@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { WidgetSection } from '../components/WidgetCard';
 import { listMembers, type Family, type Member } from '../family';
 import { durationLabel, timeLabel } from '../format';
 import { QUIET_END_HOUR, QUIET_START_HOUR, nextFeedAt, type ReminderSettings } from '../reminders';
@@ -200,6 +201,8 @@ export default function AlarmScreen({
           </Text>
         )}
       </View>
+
+      <WidgetSection />
 
       <Text style={styles.section}>기록 버튼 소리</Text>
       <View style={styles.card}>
