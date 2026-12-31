@@ -11,6 +11,7 @@ import {
   loadReminder,
   rescheduleFeedReminder,
   saveReminder,
+  saveReminderMode,
   type ReminderSettings,
 } from './src/reminders';
 import { syncPushDevice } from './src/push';
@@ -29,6 +30,7 @@ import FamilyScreen from './src/screens/FamilyScreen';
 import { localStore } from './src/storage';
 import { LOCAL_BABY_ID, storeFor } from './src/store';
 import { C } from './src/theme';
+import { updateWidget } from './src/widget';
 import type { LogEntry } from './src/types';
 
 type Tab = 'log' | 'stats' | 'growth' | 'alarm' | 'family';
@@ -57,9 +59,13 @@ function Main() {
   const [familyLoaded, setFamilyLoaded] = useState(false);
   const ctx = useMemo(() => storeFor(family), [family]);
 
+  // 기록을 한 번이라도 제대로 불러온 저장소. 그 전에는 위젯을 빈 내용으로 덮어쓰지 않아요.
+  const [loadedCtx, setLoadedCtx] = useState<typeof ctx | null>(null);
+
   const reload = useCallback(async () => {
     try {
       setEntries(await ctx.store.list(ctx.babyId));
+      setLoadedCtx(ctx);
     } catch {
       // 인터넷이 끊긴 경우 등: 지금 보이는 기록을 그대로 둡니다.
     }
@@ -143,8 +149,15 @@ function Main() {
   const lastFeedIso = entries.find((e) => e.kind === 'feed')?.startAt;
   useEffect(() => {
     if (!reminderLoaded || Platform.OS === 'web') return;
+    saveReminderMode({ serverPush, notOnNightDuty }).catch(() => {});
     rescheduleFeedReminder(serverPush ? undefined : lastFeedIso, reminder, notOnNightDuty).catch(() => {});
   }, [lastFeedIso, reminder, reminderLoaded, permission, serverPush, notOnNightDuty]);
+
+  // 기록이나 수유 간격이 바뀌면 홈 화면 위젯도 새로 그려요.
+  useEffect(() => {
+    if (loadedCtx !== ctx || !reminderLoaded) return;
+    updateWidget(entries, reminder).catch(() => {});
+  }, [entries, reminder, reminderLoaded, loadedCtx, ctx]);
 
   // 알림을 눌러 앱을 열면 기록 화면으로 가고, "먹였어요" 버튼을 눌렀으면 바로 기록해요.
   const response = Platform.OS === 'web' ? null : Notifications.useLastNotificationResponse();

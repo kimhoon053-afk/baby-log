@@ -10,5 +10,7 @@ export const C = {
   diaperDeep: '#3A7BD5',
   sleep: '#E7E1FF',
   sleepDeep: '#6B55D9',
+  health: '#D9F2E6',
+  healthDeep: '#23875F',
   danger: '#D64545',
 };

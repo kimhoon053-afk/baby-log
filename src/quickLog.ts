@@ -39,7 +39,7 @@ export async function recordFromNotification(
   const entries = await ctx.store.list(ctx.babyId).catch(() => [] as LogEntry[]);
   const t = new Date(at).toISOString();
   const base = {
-    id: newId(),
+    id: newId('feed'),
     babyId: ctx.babyId,
     kind: 'feed' as const,
     startAt: t,

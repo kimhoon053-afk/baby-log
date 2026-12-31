@@ -8,7 +8,7 @@ import { isQuietTime } from './reminders';
 // 기록 버튼을 누를 때 나는 소리와 진동입니다.
 // "밤에는 소리 끄기"를 켜 두면 밤 10시~아침 7시에는 소리 없이 짧은 진동만 나요.
 
-export type SoundKind = 'feed' | 'diaper' | 'sleep' | 'wake';
+export type SoundKind = 'feed' | 'diaper' | 'sleep' | 'wake' | 'temp' | 'medicine';
 
 export type ButtonFeedback = {
   sound: boolean;
@@ -21,6 +21,8 @@ export const DEFAULT_FEEDBACK: ButtonFeedback = { sound: true, quietNight: true,
 const KEY = 'baby-log/button-feedback/v1';
 
 const SOURCES: Record<SoundKind, number> = {
+  temp: require('../assets/sounds/diaper.wav'),
+  medicine: require('../assets/sounds/diaper.wav'),
   feed: require('../assets/sounds/feed.wav'),
   diaper: require('../assets/sounds/diaper.wav'),
   sleep: require('../assets/sounds/sleep.wav'),

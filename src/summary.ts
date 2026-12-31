@@ -1,5 +1,5 @@
-import { durationLabel, timeLabel } from './format';
-import { average, computeDay, startOfDay } from './stats';
+import { durationLabel, medLabel, tempLabel, timeLabel } from './format';
+import { average, computeDay, healthOfDay, startOfDay } from './stats';
 import type { LogEntry } from './types';
 
 // 카톡 등으로 보낼 '오늘 요약' 글을 만들어요.
@@ -18,5 +18,15 @@ export function todaySummaryText(entries: LogEntry[], now: number, babyName: str
   if (lastFeed) lines.push(`🕐 마지막 수유 ${timeLabel(lastFeed.startAt)}`);
   lines.push(`🧷 기저귀 ${d.peeCount + d.poopCount}회 (소변 ${d.peeCount} · 대변 ${d.poopCount})`);
   lines.push(`😴 수면 ${durationLabel(d.sleepMs)}${sleeping ? ' (지금 자는 중)' : ''}`);
+  const { temps, meds } = healthOfDay(entries, d.start, d.end);
+  if (temps.length > 0) {
+    const max = Math.max(...temps.map((e) => e.tempC ?? 0));
+    lines.push(
+      `🌡️ 체온 ${tempLabel(temps[0].tempC)} (${timeLabel(temps[0].startAt)})${temps.length > 1 ? ` · 오늘 최고 ${tempLabel(max)}` : ''}`,
+    );
+  }
+  if (meds.length > 0) {
+    lines.push(`💊 투약 ${meds.map((e) => `${medLabel(e)} (${timeLabel(e.startAt)})`).join(', ')}`);
+  }
   return lines.join('\n');
 }

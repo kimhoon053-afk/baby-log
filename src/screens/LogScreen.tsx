@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Modal, Pressable, SectionList, Share, StyleSheet, Text, View } from 'react-native';
 
+import { WidgetTip } from '../components/WidgetCard';
+import { MedicineModal, TempModal } from '../components/HealthModals';
 import {
   agoLabel,
   dayKey,
@@ -8,7 +10,9 @@ import {
   durationLabel,
   entryEmoji,
   entryTitle,
+  medLabel,
   sleepingFor,
+  tempLabel,
   timeLabel,
 } from '../format';
 import { nextFeedAt, type ReminderSettings } from '../reminders';
@@ -35,6 +39,8 @@ export default function LogScreen({ entries, reload, now, setNow, reminder, onOp
   const { store } = ctx;
   const [formulaOpen, setFormulaOpen] = useState(false);
   const [formulaMl, setFormulaMl] = useState(120);
+  const [tempOpen, setTempOpen] = useState(false);
+  const [medOpen, setMedOpen] = useState(false);
   const [toast, setToast] = useState<{ text: string; undoId?: string } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -54,7 +60,7 @@ export default function LogScreen({ entries, reload, now, setNow, reminder, onOp
     playButton(partial.kind, feedback);
     const t = new Date().toISOString();
     const entry: LogEntry = {
-      id: newId(),
+      id: newId(partial.kind),
       babyId: ctx.babyId,
       startAt: t,
       createdAt: t,
@@ -89,6 +95,8 @@ export default function LogScreen({ entries, reload, now, setNow, reminder, onOp
     add({ kind: 'feed', subtype, amountMl }, label);
   const diaper = (subtype: DiaperType, label: string) => add({ kind: 'diaper', subtype }, label);
 
+  const minutesAgoIso = (min: number) => new Date(Date.now() - min * 60000).toISOString();
+
   const sleeping = entries.find((e) => e.kind === 'sleep' && !e.endAt);
 
   const toggleSleep = async () => {
@@ -118,6 +126,8 @@ export default function LogScreen({ entries, reload, now, setNow, reminder, onOp
 
   const lastFeed = entries.find((e) => e.kind === 'feed');
   const lastDiaper = entries.find((e) => e.kind === 'diaper');
+  const lastTemp = entries.find((e) => e.kind === 'temp');
+  const lastMedicine = entries.find((e) => e.kind === 'medicine');
 
   const sections = useMemo(() => {
     const map = new Map<string, LogEntry[]>();
@@ -145,6 +155,8 @@ export default function LogScreen({ entries, reload, now, setNow, reminder, onOp
           <Text style={styles.shareText}>💬 오늘 요약 보내기</Text>
         </Pressable>
       </View>
+
+      <WidgetTip />
 
       <NextFeedCard lastFeedIso={lastFeed?.startAt} reminder={reminder} now={now} onPress={onOpenAlarm} />
 
@@ -182,6 +194,30 @@ export default function LogScreen({ entries, reload, now, setNow, reminder, onOp
           bg={sleeping ? C.sleepDeep : C.sleep}
           fg={sleeping ? '#fff' : C.text}
           onPress={toggleSleep}
+        />
+      </View>
+
+      <Text style={styles.groupTitle}>체온 · 투약</Text>
+      <View style={styles.row}>
+        <BigButton
+          emoji="🌡️"
+          label="체온"
+          sub={lastTemp && `${tempLabel(lastTemp.tempC)} · ${agoLabel(lastTemp.startAt, now)}`}
+          bg={C.health}
+          onPress={() => {
+            setNow(Date.now());
+            setTempOpen(true);
+          }}
+        />
+        <BigButton
+          emoji="💊"
+          label="투약"
+          sub={lastMedicine && `${medLabel(lastMedicine)} · ${agoLabel(lastMedicine.startAt, now)}`}
+          bg={C.health}
+          onPress={() => {
+            setNow(Date.now());
+            setMedOpen(true);
+          }}
         />
       </View>
 
@@ -233,6 +269,25 @@ export default function LogScreen({ entries, reload, now, setNow, reminder, onOp
         onSave={() => {
           setFormulaOpen(false);
           feed('formula', `분유 ${formulaMl}ml`, formulaMl);
+        }}
+      />
+      <TempModal
+        visible={tempOpen}
+        now={now}
+        onCancel={() => setTempOpen(false)}
+        onSave={({ tempC, minutesAgo }) => {
+          setTempOpen(false);
+          add({ kind: 'temp', subtype: 'temp', tempC, startAt: minutesAgoIso(minutesAgo) }, `체온 ${tempLabel(tempC)}`);
+        }}
+      />
+      <MedicineModal
+        visible={medOpen}
+        now={now}
+        entries={entries}
+        onCancel={() => setMedOpen(false)}
+        onSave={({ minutesAgo, ...med }) => {
+          setMedOpen(false);
+          add({ kind: 'medicine', subtype: 'medicine', ...med, startAt: minutesAgoIso(minutesAgo) }, med.medName);
         }}
       />
     </View>
@@ -300,12 +355,15 @@ function SummaryBox({ label, value, color }: { label: string; value: string; col
 function BigButton({
   emoji,
   label,
+  sub,
   bg,
   fg = C.text,
   onPress,
 }: {
   emoji: string;
   label: string;
+  /** 버튼 아래쪽 작은 글씨 (마지막 기록) */
+  sub?: string;
   bg: string;
   fg?: string;
   onPress: () => void;
@@ -317,6 +375,11 @@ function BigButton({
     >
       <Text style={styles.bigEmoji}>{emoji}</Text>
       <Text style={[styles.bigLabel, { color: fg }]}>{label}</Text>
+      {sub ? (
+        <Text style={styles.bigSub} numberOfLines={2}>
+          {sub}
+        </Text>
+      ) : null}
     </Pressable>
   );
 }
@@ -410,6 +473,7 @@ const styles = StyleSheet.create({
   },
   bigEmoji: { fontSize: 30, marginBottom: 6 },
   bigLabel: { fontSize: 16, fontWeight: '700', textAlign: 'center' },
+  bigSub: { fontSize: 12, color: C.sub, marginTop: 4, textAlign: 'center' },
   empty: { color: C.sub, fontSize: 15, paddingVertical: 12 },
   dayTitle: { fontSize: 14, fontWeight: '700', color: C.text, marginTop: 10, marginBottom: 6 },
   item: {

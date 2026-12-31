@@ -166,3 +166,19 @@ export function longestSleepByDay(entries: LogEntry[], now: number): Map<number,
   }
   return m;
 }
+
+/** 그날의 체온과 투약 기록. 최근 것부터. */
+export function healthOfDay(
+  entries: LogEntry[],
+  dayStart: number,
+  dayEnd: number,
+): { temps: LogEntry[]; meds: LogEntry[] } {
+  const inDay = entries.filter((e) => {
+    const t = new Date(e.startAt).getTime();
+    return t >= dayStart && t < dayEnd;
+  });
+  return {
+    temps: inDay.filter((e) => e.kind === 'temp'),
+    meds: inDay.filter((e) => e.kind === 'medicine'),
+  };
+}
