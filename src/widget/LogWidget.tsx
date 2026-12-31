@@ -43,16 +43,19 @@ export function renderLogWidget(s: WidgetSnapshot, size: Size) {
 function LogWidget({ s, size, c }: { s: WidgetSnapshot; size: Size; c: Palette }) {
   const narrow = size.width < 230;
   const short = size.height < 130;
+  // 위젯을 크게 놓으면 버튼도 커져서 누르기 쉬워요.
+  const h = Math.round(Math.min(76, Math.max(46, size.height * 0.28)));
   const side = s.nextSide === 'breast_left' ? '왼쪽' : '오른쪽';
   const feedButtons = [
-    <LogButton key="b" c={c} bg={c.feed} emoji="🤱" label={side} action={{ type: 'breast', side: s.nextSide }} />,
-    <LogButton key="f" c={c} bg={c.feed} emoji="🍼" label={`${s.formulaMl}ml`} action={{ type: 'formula', ml: s.formulaMl }} />,
+    <LogButton key="b" h={h} c={c} bg={c.feed} emoji="🤱" label={side} action={{ type: 'breast', side: s.nextSide }} />,
+    <LogButton key="f" h={h} c={c} bg={c.feed} emoji="🍼" label={`${s.formulaMl}ml`} action={{ type: 'formula', ml: s.formulaMl }} />,
   ];
   const otherButtons = [
-    <LogButton key="p" c={c} bg={c.diaper} emoji="💧" label="소변" action={{ type: 'pee' }} />,
-    <LogButton key="d" c={c} bg={c.diaper} emoji="💩" label="대변" action={{ type: 'poop' }} />,
+    <LogButton key="p" h={h} c={c} bg={c.diaper} emoji="💧" label="소변" action={{ type: 'pee' }} />,
+    <LogButton key="d" h={h} c={c} bg={c.diaper} emoji="💩" label="대변" action={{ type: 'poop' }} />,
     <LogButton
       key="s"
+      h={h}
       c={c}
       bg={c.sleep}
       emoji={s.sleeping ? '🌞' : '😴'}
@@ -93,7 +96,7 @@ function LogWidget({ s, size, c }: { s: WidgetSnapshot; size: Size; c: Palette }
 
 function Info({ c, label, value, color, narrow }: { c: Palette; label: string; value: string; color: ColorProp; narrow: boolean }) {
   return (
-    <FlexWidget style={{ flex: 1, flexDirection: 'column' }}>
+    <FlexWidget style={{ flex: 1, width: 0, flexDirection: 'column' }}>
       <TextWidget text={label} style={{ fontSize: 12, color: c.sub }} allowFontScaling={false} maxLines={1} />
       <TextWidget
         text={value}
@@ -120,7 +123,7 @@ function StatusLine({ s, c }: { s: WidgetSnapshot; c: Palette }) {
           paddingHorizontal: 10,
         }}
       >
-        <FlexWidget style={{ flex: 1 }}>
+        <FlexWidget style={{ flex: 1, width: 0 }}>
           <TextWidget text={s.notice.text} style={{ fontSize: 13, color: c.text }} allowFontScaling={false} maxLines={1} truncate="END" />
         </FlexWidget>
         {s.notice.undo ? (
@@ -137,7 +140,7 @@ function StatusLine({ s, c }: { s: WidgetSnapshot; c: Palette }) {
   }
   return (
     <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', alignItems: 'center' }}>
-      <FlexWidget style={{ flex: 1 }}>
+      <FlexWidget style={{ flex: 1, width: 0 }}>
         <TextWidget text={s.status} style={{ fontSize: 12, color: c.sub }} allowFontScaling={false} maxLines={1} truncate="END" />
       </FlexWidget>
       <TextWidget
@@ -150,16 +153,16 @@ function StatusLine({ s, c }: { s: WidgetSnapshot; c: Palette }) {
   );
 }
 
-function LogButton({ c, bg, emoji, label, action }: { c: Palette; bg: ColorProp; emoji: string; label: string; action: WidgetAction }) {
+function LogButton({ h, c, bg, emoji, label, action }: { h: number; c: Palette; bg: ColorProp; emoji: string; label: string; action: WidgetAction }) {
   return (
     <FlexWidget
-      style={{ flex: 1, height: 46, alignItems: 'center', justifyContent: 'center', backgroundColor: bg, borderRadius: 12 }}
+      style={{ flex: 1, width: 0, height: h, alignItems: 'center', justifyContent: 'center', backgroundColor: bg, borderRadius: 12 }}
       clickAction="LOG"
       clickActionData={action}
       accessibilityLabel={`${label} 기록하기`}
     >
-      <TextWidget text={emoji} style={{ fontSize: 16, color: c.text }} allowFontScaling={false} />
-      <TextWidget text={label} style={{ fontSize: 11, fontWeight: 'bold', color: c.text }} allowFontScaling={false} maxLines={1} />
+      <TextWidget text={emoji} style={{ fontSize: h > 60 ? 20 : 16, color: c.text }} allowFontScaling={false} />
+      <TextWidget text={label} style={{ fontSize: h > 60 ? 12 : 11, fontWeight: 'bold', color: c.text }} allowFontScaling={false} maxLines={1} />
     </FlexWidget>
   );
 }
